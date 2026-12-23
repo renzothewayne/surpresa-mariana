@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#173b28">
+<title>Uma aventura para Mariana ❤️</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#163b2b,#0d241b);color:#fff;font-family:system-ui,sans-serif;display:flex;justify-content:center;align-items:center;padding:16px}
+.game{width:min(100%,520px);text-align:center}
+h1{font-size:clamp(23px,6vw,32px);margin:8px 0}
+.sub{color:#d2e8c8;margin:0 0 14px}
+.panel{background:#214a32;border:2px solid #6b965c;border-radius:18px;padding:14px;box-shadow:0 8px 25px #0005}
+canvas{display:block;width:min(100%,420px);height:auto;aspect-ratio:1;margin:0 auto;border:3px solid #8eaf70;border-radius:12px;image-rendering:pixelated;background:#173b28;touch-action:none}
+.status{font-size:14px;margin:12px 0;color:#e2f1d8}
+.controls{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px);gap:7px;justify-content:center;margin:12px auto 4px;touch-action:none}
+.controls button,.action{border:2px solid #a2bd79;background:#396b43;color:white;border-radius:13px;font-size:23px;font-weight:800;cursor:pointer;box-shadow:0 3px 0 #193d29;touch-action:manipulation}
+.controls button:active,.action:active{transform:translateY(2px);box-shadow:none;background:#57834d}
+.controls button{width:58px;height:52px}
+.action{font-size:17px;padding:13px 18px;width:100%;margin-top:10px}
+.hidden{display:none!important}
+.overlay{position:fixed;inset:0;background:linear-gradient(145deg,#102e22ee,#091a13f5);display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+.intro{width:min(100%,430px);background:#f7edcf;color:#49351f;border:4px solid #c39a58;border-radius:22px;padding:26px 20px;text-align:center;box-shadow:0 12px 35px #0008}
+.intro .emoji{font-size:55px}
+.intro h2{font-size:27px;margin:8px 0}
+.intro p{line-height:1.5}
+.intro .action{background:#386c42;border-color:#8da967;color:#fff}
+.bubble{background:#fff3cf;color:#55391f;border:3px solid #bd9656;border-radius:13px;padding:12px;text-align:center;font-weight:800;margin:10px auto;max-width:390px}
+.love{background:#fff3cf;color:#55391f;border:3px solid #bd9656;border-radius:14px;padding:18px;margin-top:12px;font-weight:800;font-size:clamp(18px,5vw,24px);line-height:1.5}
+.tiny{font-size:12px;color:#c9dfc0;margin-top:12px}
+</style>
+</head>
+<body>
+<main class="game">
+  <h1>🌲 Aventura do Renzo</h1>
+  <p class="sub">Uma missão especial para Mariana ❤️</p>
+  <section class="panel">
+    <canvas id="maze" width="320" height="320" aria-label="Labirinto de floresta em pixel art"></canvas>
+    <div id="status" class="status">Encontre o baú mágico!</div>
+    <div id="bubble" class="bubble hidden">clica no baú para abrir ele, mariana, euem!</div>
+    <button id="openChest" class="action hidden">🎁 Abrir o baú!</button>
+    <div class="controls" aria-label="Controles de movimento">
+      <span></span><button data-dir="up" aria-label="Mover para cima">⬆️</button><span></span>
+      <button data-dir="left" aria-label="Mover para esquerda">⬅️</button>
+      <button data-dir="down" aria-label="Mover para baixo">⬇️</button>
+      <button data-dir="right" aria-label="Mover para direita">➡️</button>
+    </div>
+    <div class="tiny">Toque nos botões para andar ou use as setas do teclado.</div>
+    <div id="love" class="love hidden">
+      💖 O Renzo Wayne te ama muitããããããããããooooo! 💖
+      <div style="font-size:38px;margin:8px">🥰💗🌹✨</div>
+      <div style="font-size:14px;font-weight:600">E esse joguinho é só uma pequena fração desse amor!</div>
+    </div>
+    <button id="restart" class="action">↻ Jogar novamente</button>
+  </section>
+</main>
+
+<div id="intro" class="overlay">
+  <div class="intro">
+    <div class="emoji">🌳🧑🏻‍🦱🎁</div>
+    <h2>Mariana, tenho uma surpresa para você...</h2>
+    <p>Um pequeno aventureiro está esperando para atravessar a floresta e encontrar algo especial. Será que você consegue chegar até o baú?</p>
+    <button id="start" class="action">✨ Começar aventura</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const canvas=document.getElementById('maze'),ctx=canvas.getContext('2d');
+  const status=document.getElementById('status'),bubble=document.getElementById('bubble');
+  const openChest=document.getElementById('openChest'),love=document.getElementById('love');
+  const intro=document.getElementById('intro');
+  const map=[
+    "1111111111111111",
+    "1000000000000001",
+    "1011110111111101",
+    "1000010000000101",
+    "1111011111100101",
+    "1001000000100001",
+    "1011111100111101",
+    "1000000100000101",
+    "1111100111110101",
+    "1000100000010001",
+    "1010111111011101",
+    "1010000001000001",
+    "1011110101111101",
+    "1000000100000001",
+    "1000000000000C01",
+    "1111111111111111"
+  ];
+  const tile=20;
+  let player={x:1,y:1},started=false,opened=false,near=false,won=false;
+
+  function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+  function draw(){
+    ctx.clearRect(0,0,320,320);
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){
+      const wall=map[y][x]==='1',px=x*tile,py=y*tile;
+      rect(px,py,20,20,wall?'#315b35':'#a0b96a');
+      if(wall){
+        rect(px+2,py+2,16,14,'#24603a');rect(px+5,py+5,10,9,'#39794a');
+        rect(px+8,py+2,4,4,'#77a64f');
+        if((x*7+y*3)%5===0)rect(px+4,py+13,3,3,'#f2c76b');
+      }else{
+        rect(px+3,py+4,2,2,'#799b54');rect(px+14,py+14,2,2,'#648d4a');
+        if((x+y)%7===0){rect(px+9,py+13,2,3,'#e9d68c');}
+      }
+    }
+    // Pequenos detalhes de folhagem
+    for(let i=0;i<18;i++){
+      const x=(i*47+13)%320,y=(i*71+19)%320;
+      if(map[Math.floor(y/20)][Math.floor(x/20)]==='1'){
+        rect(x,y,4,7,'#765033');rect(x-4,y-5,12,9,'#164b30');
+      }
+    }
+    // Baú no fim do caminho
+    const cx=14*20+10,cy=14*20+10;
+    rect(cx-9,cy-5,18,13,opened?'#b98a43':'#a45a28');
+    rect(cx-9,cy-7,18,6,'#d69a43');rect(cx-2,cy-4,4,8,'#f5d66b');
+    rect(cx-9,cy+6,18,3,'#613b27');
+    if(opened){rect(cx-5,cy-11,10,4,'#ffe58a');}
+    // Garoto chibi com cabelo cacheado
+    const px=player.x*20+2,py=player.y*20+2;
+    rect(px+4,py+11,4,5,'#463128');rect(px+10,py+11,4,5,'#463128');
+    rect(px+3,py+5,11,9,'#e9ad7a');
+    rect(px+2,py+2,12,7,'#513020');rect(px+1,py+2,4,5,'#513020');
+    rect(px+5,py,4,4,'#513020');rect(px+10,py+1,4,5,'#513020');
+    rect(px+13,py+4,2,4,'#513020');
+    rect(px+5,py+8,2,2,'#30221b');rect(px+11,py+8,2,2,'#30221b');
+    rect(px+7,py+11,4,1,'#a44b42');
+    rect(px+3,py+14,11,4,'#3972a1');
+    rect(px+1,py+15,3,3,'#e9ad7a');rect(px+13,py+15,3,3,'#e9ad7a');
+  }
+  function check(){
+    const d=Math.abs(player.x-14)+Math.abs(player.y-14);
+    near=d<=1;
+    bubble.classList.toggle('hidden',!near||opened);
+    openChest.classList.toggle('hidden',!near||opened);
+    if(near&&!opened){status.textContent='Você encontrou o baú! Agora clique nele! 🎁';}
+    else if(!opened){status.textContent='Continue explorando a floresta! 🌳';}
+    draw();
+  }
+  function move(dx,dy){
+    if(!started||opened||won)return;
+    const nx=player.x+dx,ny=player.y+dy;
+    if(nx<0||nx>=16||ny<0||ny>=16||map[ny][nx]==='1')return;
+    player.x=nx;player.y=ny;check();
+  }
+  const directions={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+  document.querySelectorAll('[data-dir]').forEach(button=>{
+    button.addEventListener('click',()=>move(...directions[button.dataset.dir]));
+  });
+  document.addEventListener('keydown',e=>{
+    const keys={ArrowUp:'up',w:'up',ArrowDown:'down',s:'down',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};
+    if(keys[e.key]){e.preventDefault();move(...directions[keys[e.key]]);}
+  });
+  document.getElementById('start').addEventListener('click',()=>{
+    started=true;intro.classList.add('hidden');status.textContent='Explore a floresta e encontre o baú mágico! ✨';check();
+  });
+  openChest.addEventListener('click',()=>{
+    if(!near||opened)return;
+    opened=true;draw();bubble.classList.add('hidden');openChest.classList.add('hidden');
+    status.textContent='Uma surpresa muito especial... 💝';
+    love.classList.remove('hidden');
+    setTimeout(()=>{status.textContent='❤️ Fim da aventura. Mas o carinho continua! ❤️';},10000);
+  });
+  document.getElementById('restart').addEventListener('click',()=>{
+    player={x:1,y:1};opened=false;near=false;won=false;started=true;
+    love.classList.add('hidden');bubble.classList.add('hidden');openChest.classList.add('hidden');
+    intro.classList.add('hidden');status.textContent='Encontre o baú mágico!';check();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>
